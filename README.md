@@ -1,42 +1,25 @@
 # Project OPTIMA — Public Lab
 
-> **Working codename.** Final product/company naming is intentionally undecided.
+> **Working codename.** **All Rights Reserved.** Public visibility does not grant permission to copy, modify, redistribute, or commercially reuse these materials without explicit permission.
 
-This repository is the deliberately public side of Project OPTIMA, an exploration of visual operations research and decision intelligence.
+This repository hosts the deliberately public, **synthetic-only** visual demonstration of **Project OPTIMA / LOCATE** — showing why changing the definition of *"best"* changes the optimal facility location.
 
-The private `Optima-Core` repository is the source of truth for production and potentially proprietary implementation. This repository is **not** intended to mirror Core.
+The private `Optima-Core` repository holds the production HiGHS optimization engine. **No proprietary solver code, customer data, or credentials are published here.**
 
-## Planned public content
+## Try the interactive visual PWA (no install needed)
 
-As the project matures, this repository may contain:
+Serve `demo/` locally (or open [`demo/index.html`](demo/index.html) directly) to explore and install **OPTIMA · LOCATE**:
 
-- synthetic datasets
-- educational optimization examples
-- visual demonstrations
-- mathematical explanations
-- reproducible sample scenarios
-- public documentation
-- eventual SDK/API examples
-- components intentionally selected for open-source release
+- Interactive **SVG spatial map** comparing **p-median** (efficiency), **p-center** (fairness), and **maximal covering** (threshold coverage) on the exact same synthetic 3-district scenario.
+- Highlights selected facility halo, distance/assignment lines, worst-served districts (`p-center`), dashed threshold radius, and uncovered demand (`maximal covering`).
+- **Installable PWA** (`demo/manifest.webmanifest` + `demo/sw.js` + `demo/icon.svg`) — works offline from the pre-validated synthetic payload exported by `Optima-Core`.
 
-## First area of exploration: LOCATE
+## Learn more
 
-LOCATE explores facility-location decisions such as:
+- [`docs/HOW_LOCATE_WORKS.md`](docs/HOW_LOCATE_WORKS.md) — plain-language guide to all three location objectives.
+- [`demo/README.md`](demo/README.md) — scope, provenance, and limitations of the synthetic demo.
 
-- minimizing weighted total distance/cost
-- minimizing worst-case distance
-- maximizing demand coverage within a service threshold
+## Licensing & Data
 
-The goal is to make differences between these definitions of "best" visible and understandable.
-
-## Current status
-
-Foundation stage. Public implementation has not started yet.
-
-## Licensing
-
-No license has been selected yet. Public visibility does not grant permission to copy, modify, distribute, or commercially reuse the contents beyond rights provided by applicable law. A deliberate license will be selected before intentionally releasing reusable open-source components.
-
-## Security and data
-
-Only synthetic or explicitly releasable data belongs here. Never commit credentials, private data, customer information, or material copied from the private repository without an explicit publication review.
+- **All Rights Reserved.**
+- All coordinates, distances, and weights are **synthetic demonstration data** created solely to illustrate optimization trade-offs.

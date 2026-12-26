@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#08070f" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <title>OPTIMA · LOCATE Public Lab (Interactive PWA)</title>
+  <style>
+    :root { color-scheme: dark; font-family: system-ui, -apple-system, Segoe UI, sans-serif; }
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 1.25rem; background: radial-gradient(circle at top, #18102d 0%, #08070f 55%); color: #f4f1ff; min-height: 100vh; }
+    .wrap { max-width: 1080px; margin: 0 auto; display: grid; gap: 1rem; }
+    header { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; flex-wrap: wrap; }
+    .badge { display: inline-block; padding: .24rem .65rem; border-radius: 999px; font-size: .72rem; letter-spacing: .06em; background: rgba(139,92,246,.22); border: 1px solid rgba(167,139,250,.45); }
+    h1 { margin: .4rem 0 .25rem; font-size: clamp(1.5rem, 3vw, 2.2rem); }
+    .sub { margin: 0; opacity: .78; max-width: 68ch; }
+    .install-btn { padding: .55rem .95rem; border-radius: 10px; border: 1px solid rgba(34,211,238,.5); background: rgba(6,182,212,.16); color: #cffafe; cursor: pointer; font-weight: 600; display: none; }
+    .tabs { display: flex; gap: .5rem; flex-wrap: wrap; }
+    .tabs button { padding: .6rem 1rem; border-radius: 11px; border: 1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.04); color: inherit; cursor: pointer; font-weight: 600; transition: .15s ease; }
+    .tabs button:hover { border-color: rgba(167,139,250,.5); }
+    .tabs button.active { background: linear-gradient(135deg, rgba(139,92,246,.35), rgba(6,182,212,.22)); border-color: #a78bfa; box-shadow: 0 0 24px rgba(139,92,246,.25); }
+    .layout { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(260px, 1fr); gap: 1rem; }
+    @media (max-width: 820px) { .layout { grid-template-columns: 1fr; } }
+    .card { padding: 1.15rem; border-radius: 18px; border: 1px solid rgba(255,255,255,.1); background: rgba(12,10,22,.8); backdrop-filter: blur(12px); }
+    .map-frame { width: 100%; aspect-ratio: 16 / 10; border-radius: 14px; background: linear-gradient(180deg, rgba(20,17,36,.95), rgba(9,8,16,.98)); border: 1px solid rgba(167,139,250,.22); overflow: hidden; }
+    .legend { display: flex; gap: .9rem; flex-wrap: wrap; margin-top: .7rem; font-size: .78rem; opacity: .82; }
+    .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: .35rem; vertical-align: middle; }
+    .stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: .65rem; margin: .85rem 0; }
+    .stat { padding: .7rem .8rem; border-radius: 12px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.08); }
+    .stat small { display: block; opacity: .62; font-size: .7rem; text-transform: uppercase; letter-spacing: .05em; }
+    .stat strong { font-size: 1.05rem; }
+    .detail-box { padding: .75rem .85rem; border-radius: 12px; background: rgba(139,92,246,.08); border: 1px solid rgba(167,139,250,.25); font-size: .85rem; min-height: 54px; }
+    .note { opacity: .65; font-size: .78rem; margin: .4rem 0 0; }
+    footer { opacity: .6; font-size: .78rem; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <span class="badge">INTERACTIVE PWA · SYNTHETIC DATA · ALL RIGHTS RESERVED</span>
+        <h1>Where Should It Go? — OPTIMA / LOCATE</h1>
+        <p class="sub">Switch objectives below to watch the optimal facility move on the exact same synthetic three-district map. Tap any district or candidate site to inspect it.</p>
+      </div>
+      <button id="installBtn" class="install-btn" type="button">Install app</button>
+    </header>
+
+    <div id="tabs" class="tabs" role="tablist"></div>
+
+    <div class="layout">
+      <section class="card">
+        <div class="map-frame">
+          <svg id="map" viewBox="0 0 640 400" width="100%" height="100%" role="img" aria-label="Interactive synthetic facility location map"></svg>
+        </div>
+        <div class="legend">
+          <span><i class="dot" style="background:#22d3ee"></i>Selected facility</span>
+          <span><i class="dot" style="background:#64748b"></i>Candidate site</span>
+          <span><i class="dot" style="background:#a78bfa"></i>Covered / assigned demand</span>
+          <span><i class="dot" style="background:#f59e0b"></i>Worst-served (p-center)</span>
+          <span><i class="dot" style="background:#f43f5e"></i>Uncovered (covering)</span>
+        </div>
+      </section>
+
+      <aside class="card">
+        <small id="eyebrow" style="opacity:.7;text-transform:uppercase;letter-spacing:.06em"></small>
+        <h2 id="question" style="margin:.3rem 0 .5rem;font-size:1.25rem"></h2>
+        <p id="explanation" style="margin:0;opacity:.88;line-height:1.45"></p>
+        <div id="stats" class="stats"></div>
+        <div id="inspector" class="detail-box">Tap any point on the map to inspect its assignment, status, or coordinates.</div>
+        <p id="precisionNote" class="note"></p>
+      </aside>
+    </div>
+
+    <footer>Pre-solved static synthetic output from Optima-Core (HiGHS). No customer data, API keys, or proprietary solver source is included.</footer>
+  </div>
+
+  <script src="./demo-data.js"></script>
+  <script>
+    (function () {
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
+      }
+      let deferredPrompt = null;
+      const installBtn = document.getElementById('installBtn');
+      window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        deferredPrompt = e;
+        installBtn.style.display = 'inline-block';
+      });
+      installBtn.addEventListener('click', async () => {
+        if (!deferredPrompt) return;
+        deferredPrompt.prompt();
+        await deferredPrompt.userChoice;
+        deferredPrompt = null;
+        installBtn.style.display = 'none';
+      });
+
+      const demo = window.OPTIMA_LOCATE_DEMO;
+      if (!demo || !Array.isArray(demo.entries)) {
+        document.getElementById('explanation').textContent = 'Synthetic demo payload missing.';
+        return;
+      }
+
+      const tabsEl = document.getElementById('tabs');
+      const mapEl = document.getElementById('map');
+      const inspectorEl = document.getElementById('inspector');
+      let activeIndex = 0;
+
+      function projectPoints(markers) {
+        const lats = markers.map((m) => m.point.latitude);
+        const lons = markers.map((m) => m.point.longitude);
+        const minLat = Math.min(...lats), maxLat = Math.max(...lats);
+        const minLon = Math.min(...lons), maxLon = Math.max(...lons);
+        const padX = 110, padY = 85;
+        const spanLon = (maxLon - minLon) || 1;
+        const spanLat = (maxLat - minLat) || 1;
+        const coords = {};
+        markers.forEach((m) => {
+          coords[m.entity_id] = {
+            x: padX + ((m.point.longitude - minLon) / spanLon) * (640 - padX * 2),
+            y: (400 - padY) - ((m.point.latitude - minLat) / spanLat) * (400 - padY * 2),
+          };
+        });
+        return coords;
+      }
+
+      function svgEl(tag, attrs = {}) {
+        const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+        Object.entries(attrs).forEach(([k, v]) => el.setAttribute(k, String(v)));
+        return el;
+      }
+
+      function render() {
+        tabsEl.innerHTML = '';
+        demo.entries.forEach((entry, idx) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.textContent = `${entry.eyebrow}: ${entry.title}`;
+          btn.className = idx === activeIndex ? 'active' : '';
+          btn.onclick = () => { activeIndex = idx; render(); };
+          tabsEl.appendChild(btn);
+        });
+
+        const entry = demo.entries[activeIndex];
+        const view = entry.view;
+        const obj = view.objective || {};
+        const demands = view.demand_markers || [];
+        const candidates = view.candidate_markers || [];
+        const selected = candidates.filter((c) => c.selected);
+        const coords = projectPoints([...demands, ...candidates]);
+
+        document.getElementById('eyebrow').textContent = `${entry.eyebrow} · ${entry.model_type}`;
+        document.getElementById('question').textContent = entry.question;
+        document.getElementById('explanation').textContent = entry.explanation;
+        document.getElementById('precisionNote').textContent = demo.scenario.precision_note;
+
+        document.getElementById('stats').innerHTML = `
+          <div class="stat"><small>Selected Facility</small><strong>${selected.map((s) => s.label || s.entity_id).join(', ') || 'None'}</strong></div>
+          <div class="stat"><small>Objective Value</small><strong>${obj.value ?? 'n/a'} ${obj.unit ?? ''}</strong></div>
+          <div class="stat"><small>Solver Status</small><strong>OPTIMAL · HiGHS</strong></div>
+          <div class="stat"><small>Threshold</small><strong>${demo.scenario.coverage_threshold} ${demo.scenario.service_unit}</strong></div>
+        `;
+
+        mapEl.innerHTML = '';
+        // Subtle coordinate grid
+        for (let x = 80; x < 640; x += 80) {
+          mapEl.appendChild(svgEl('line', { x1: x, y1: 0, x2: x, y2: 400, stroke: 'rgba(255,255,255,0.04)' }));
+        }
+        for (let y = 80; y < 400; y += 80) {
+          mapEl.appendChild(svgEl('line', { x1: 0, y1: y, x2: 640, y2: y, stroke: 'rgba(255,255,255,0.04)' }));
+        }
+
+        // Glow defs
+        const defs = svgEl('defs');
+        const grad = svgEl('radialGradient', { id: 'halo' });
+        grad.appendChild(svgEl('stop', { offset: '0%', 'stop-color': '#22d3ee', 'stop-opacity': '0.42' }));
+        grad.appendChild(svgEl('stop', { offset: '100%', 'stop-color': '#22d3ee', 'stop-opacity': '0' }));
+        defs.appendChild(grad);
+        mapEl.appendChild(defs);
+
+        // Coverage threshold halo for maximal_covering
+        if (entry.model_type === 'maximal_covering') {
+          selected.forEach((s) => {
+            const p = coords[s.entity_id];
+            mapEl.appendChild(svgEl('circle', {
+              cx: p.x, cy: p.y, r: 175,
+              fill: 'rgba(34,211,238,0.06)',
+              stroke: '#22d3ee',
+              'stroke-width': 2,
+              'stroke-dasharray': '7 6',
+              opacity: 0.75,
+            }));
+          });
+        }
+
+        // Map worst-served demand IDs cleanly from marker truth
+        const worstIds = new Set(demands.filter((d) => d.worst_served === true).map((d) => d.entity_id));
+
+        // Assignment lines
+        (view.assignment_links || []).forEach((link) => {
+          const from = coords[link.demand_id];
+          const to = coords[link.site_id];
+          if (!from || !to) return;
+          const isWorst = worstIds.has(link.demand_id);
+          mapEl.appendChild(svgEl('line', {
+            x1: from.x, y1: from.y, x2: to.x, y2: to.y,
+            stroke: isWorst ? '#f59e0b' : '#22d3ee',
+            'stroke-width': isWorst ? 3.5 : 2.5,
+            'stroke-dasharray': isWorst ? '8 5' : 'none',
+            opacity: 0.85,
+          }));
+          const midX = (from.x + to.x) / 2;
+          const midY = (from.y + to.y) / 2 - 8;
+          const lbl = svgEl('text', {
+            x: midX, y: midY,
+            fill: isWorst ? '#fde68a' : '#cffafe',
+            'font-size': 12,
+            'font-weight': 700,
+            'text-anchor': 'middle',
+          });
+          lbl.textContent = `${link.service_value}`;
+          mapEl.appendChild(lbl);
+        });
+
+        // Candidate sites
+        candidates.forEach((c) => {
+          const p = coords[c.entity_id];
+          const g = svgEl('g', { style: 'cursor:pointer' });
+          if (c.selected) {
+            g.appendChild(svgEl('circle', { cx: p.x, cy: p.y, r: 46, fill: 'url(#halo)' }));
+          }
+          g.appendChild(svgEl('rect', {
+            x: p.x - (c.selected ? 14 : 10),
+            y: p.y - (c.selected ? 14 : 10),
+            width: c.selected ? 28 : 20,
+            height: c.selected ? 28 : 20,
+            rx: 6,
+            fill: c.selected ? '#06b6d4' : '#334155',
+            stroke: c.selected ? '#cffafe' : '#94a3b8',
+            'stroke-width': c.selected ? 2.5 : 1.5,
+          }));
+          const label = svgEl('text', {
+            x: p.x, y: p.y + (c.selected ? 31 : 26),
+            fill: c.selected ? '#cffafe' : '#cbd5e1',
+            'font-size': 12,
+            'font-weight': c.selected ? 700 : 500,
+            'text-anchor': 'middle',
+          });
+          label.textContent = c.label || c.entity_id;
+          g.appendChild(label);
+          g.onclick = () => {
+            inspectorEl.textContent = `${c.label || c.entity_id} (Candidate Site) · ${c.selected ? 'SELECTED facility' : 'Not selected'} · Synthetic (${c.point.latitude}, ${c.point.longitude})`;
+          };
+          mapEl.appendChild(g);
+        });
+
+        // Demand points
+        demands.forEach((d) => {
+          const p = coords[d.entity_id];
+          const uncovered = d.covered === false;
+          const worst = Boolean(d.worst_served);
+          const fill = uncovered ? '#f43f5e' : worst ? '#f59e0b' : '#8b5cf6';
+          const stroke = uncovered ? '#fecdd3' : worst ? '#fef3c7' : '#ede9fe';
+          const g = svgEl('g', { style: 'cursor:pointer' });
+          if (worst || uncovered) {
+            g.appendChild(svgEl('circle', { cx: p.x, cy: p.y, r: 22, fill: 'none', stroke, 'stroke-width': 2, 'stroke-dasharray': '4 3', opacity: 0.85 }));
+          }
+          g.appendChild(svgEl('circle', { cx: p.x, cy: p.y, r: 12, fill, stroke, 'stroke-width': 2 }));
+          const label = svgEl('text', {
+            x: p.x, y: p.y - 20,
+            fill: '#f4f1ff',
+            'font-size': 12,
+            'font-weight': 600,
+            'text-anchor': 'middle',
+          });
+          label.textContent = d.label || d.entity_id;
+          g.appendChild(label);
+          g.onclick = () => {
+            const status = uncovered ? 'UNCOVERED (outside threshold)' : worst ? 'WORST-SERVED demand point' : 'Served / covered';
+            inspectorEl.textContent = `${d.label || d.entity_id} (Demand) · ${status} · Weight ${d.weight ?? 1} · Synthetic (${d.point.latitude}, ${d.point.longitude})`;
+          };
+          mapEl.appendChild(g);
+        });
+      }
+
+      render();
+    })();
+  </script>
+</body>
+</html>
